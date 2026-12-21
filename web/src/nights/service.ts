@@ -58,6 +58,10 @@ async function nightForMember(db: Db | Tx, id: string, userId: string) {
   return night ?? null;
 }
 
+export async function isNightMember(db: Db, id: string, userId: string) {
+  return (await nightForMember(db, id, userId)) !== null;
+}
+
 export async function getNight(db: Db, id: string, userId: string) {
   const night = await nightForMember(db, id, userId);
   if (!night) return null;
