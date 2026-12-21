@@ -1,8 +1,9 @@
-import { and, asc, eq } from "drizzle-orm";
+import { randomBytes } from "node:crypto";
+import { and, asc, desc, eq, gt } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/db/client";
-import { groupMembers, groups, users } from "@/db/schema";
-import type { MemberRole } from "@/domain/group";
+import { groupMembers, groups, invites, users } from "@/db/schema";
+import { can, inviteExpiresAt, isInviteUsable, type MemberRole } from "@/domain/group";
 
 // Group ids are uuids; anything else is an unknown Group, not a database error.
 export const isGroupId = (id: string) => z.uuid().safeParse(id).success;
@@ -49,4 +50,72 @@ export async function getGroup(db: Db, groupId: string, userId: string) {
     .where(eq(groupMembers.groupId, groupId))
     .orderBy(asc(groupMembers.createdAt));
   return { ...group, role, members };
+}
+
+export type InviteLinkResult =
+  | { ok: true; token: string }
+  | { ok: false; error: "not_found" | "forbidden" };
+
+// The Group's current invite token, made when there is none or the last one expired.
+export async function getInviteLink(
+  db: Db,
+  groupId: string,
+  userId: string,
+  now: Date,
+): Promise<InviteLinkResult> {
+  const role = await getMemberRole(db, groupId, userId);
+  if (!role) return { ok: false, error: "not_found" };
+  if (!can(role, "invite_members")) return { ok: false, error: "forbidden" };
+
+  const [current] = await db
+    .select({ token: invites.token })
+    .from(invites)
+    .where(and(eq(invites.groupId, groupId), gt(invites.expiresAt, now)))
+    .orderBy(desc(invites.expiresAt))
+    .limit(1);
+  if (current) return { ok: true, token: current.token };
+
+  const token = randomBytes(24).toString("base64url");
+  await db
+    .insert(invites)
+    .values({ groupId, token, createdAt: now, expiresAt: inviteExpiresAt(now) });
+  return { ok: true, token };
+}
+
+export type FindInviteResult =
+  | { status: "usable"; groupId: string; groupName: string }
+  | { status: "expired" }
+  | { status: "unknown" };
+
+export async function findInvite(db: Db, token: string, now: Date): Promise<FindInviteResult> {
+  const [invite] = await db
+    .select({ groupId: invites.groupId, groupName: groups.name, expiresAt: invites.expiresAt })
+    .from(invites)
+    .innerJoin(groups, eq(groups.id, invites.groupId))
+    .where(eq(invites.token, token));
+  if (!invite) return { status: "unknown" };
+  if (!isInviteUsable(invite, now)) return { status: "expired" };
+  return { status: "usable", groupId: invite.groupId, groupName: invite.groupName };
+}
+
+export type AcceptInviteResult =
+  | { status: "joined"; groupId: string }
+  | { status: "expired" }
+  | { status: "unknown" };
+
+// Makes the user a member of the invite's Group. Joining again changes nothing, so an
+// organizer who opens their own link stays organizer.
+export async function acceptInvite(
+  db: Db,
+  token: string,
+  userId: string,
+  now: Date,
+): Promise<AcceptInviteResult> {
+  const invite = await findInvite(db, token, now);
+  if (invite.status !== "usable") return invite;
+  await db
+    .insert(groupMembers)
+    .values({ groupId: invite.groupId, userId, role: "member" })
+    .onConflictDoNothing();
+  return { status: "joined", groupId: invite.groupId };
 }
