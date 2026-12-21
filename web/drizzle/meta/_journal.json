@@ -15,6 +15,13 @@
       "when": 1794906002606,
       "tag": "0001_walking_skeleton",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797823524377,
+      "tag": "0002_auth_and_groups",
+      "breakpoints": true
     }
   ]
 }
