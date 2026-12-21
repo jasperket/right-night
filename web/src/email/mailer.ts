@@ -12,6 +12,8 @@ export function smtpMailer(
     host: env.SMTP_HOST,
     port: env.SMTP_PORT,
     secure: env.SMTP_PORT === 465,
+    // With credentials (SES in prod), refuse to send them unless STARTTLS succeeds.
+    requireTLS: Boolean(env.SMTP_USER) && env.SMTP_PORT !== 465,
     auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASS } : undefined,
   });
   return async (email) => {
