@@ -2,10 +2,10 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { sendMagicLink } from "@/auth/magic-link";
 import { requireUser } from "@/auth/session";
 import { getDb } from "@/db";
 import { acceptInvite, findInvite } from "@/groups/service";
-import { sendMagicLink } from "../../sign-in/actions";
 
 const joinForm = z.object({
   name: z.string().trim().min(1).max(80),
@@ -19,7 +19,8 @@ export async function requestJoin(token: string, formData: FormData) {
   if (invite.status !== "usable") redirect(invitePath);
   const form = joinForm.safeParse(Object.fromEntries(formData));
   if (!form.success) redirect(`${invitePath}?error=invalid`);
-  await sendMagicLink(form.data, `${invitePath}/accept`, `${invitePath}?error=link`);
+  const sent = await sendMagicLink(form.data, `${invitePath}/accept`, `${invitePath}?error=link`);
+  if (!sent.ok) redirect(`${invitePath}?error=${sent.error}`);
   redirect("/sign-in/check-email");
 }
 

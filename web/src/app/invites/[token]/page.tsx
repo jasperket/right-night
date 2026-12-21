@@ -10,6 +10,7 @@ import { joinAsCurrentUser, requestJoin } from "./actions";
 const errors: Record<string, string> = {
   invalid: "Enter your name and a valid email address.",
   link: "That sign-in link has expired or was already used. Ask for a new one below.",
+  throttled: "Too many sign-in emails for now. Check your inbox, or try again in 15 minutes.",
 };
 
 async function JoinView({ params, searchParams }: PageProps<"/invites/[token]">) {

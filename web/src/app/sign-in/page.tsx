@@ -6,6 +6,7 @@ import { requestSignIn } from "./actions";
 const errors: Record<string, string> = {
   invalid: "Enter your name and a valid email address.",
   link: "That sign-in link has expired or was already used. Ask for a new one.",
+  throttled: "Too many sign-in emails for now. Check your inbox, or try again in 15 minutes.",
 };
 
 async function SignInForm({ searchParams }: PageProps<"/sign-in">) {
