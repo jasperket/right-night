@@ -29,8 +29,8 @@ Needs Node 24, pnpm and Docker.
 
 ```bash
 cp infra/.env.example infra/.env        # then set N8N_ENCRYPTION_KEY and N8N_SIGNING_SECRET
-docker compose -f infra/docker-compose.yml up -d   # Postgres on :5433, n8n on :5678
-cp web/.env.example web/.env.local      # same N8N_SIGNING_SECRET as infra/.env
+docker compose -f infra/docker-compose.yml up -d   # Postgres :5433, n8n :5678, Mailpit :8025
+cp web/.env.example web/.env.local      # same N8N_SIGNING_SECRET as infra/.env; set BETTER_AUTH_SECRET
 cd web
 pnpm install
 pnpm db:migrate
@@ -39,7 +39,9 @@ pnpm dev                                 # http://localhost:3000
 
 Then import and publish the n8n workflows: see [n8n/workflows/README.md](n8n/workflows/README.md).
 
-Tests: `pnpm test` (unit), `pnpm test:integration` (needs the Compose Postgres), `pnpm test:e2e` (Playwright).
+Sign-in is by email magic link. In dev the emails land in Mailpit: open http://localhost:8025 and click the link.
+
+Tests: `pnpm test` (unit), `pnpm test:integration` (needs the Compose Postgres), `pnpm test:e2e` (Playwright; needs the Compose Postgres and Mailpit).
 
 ## Docs
 
