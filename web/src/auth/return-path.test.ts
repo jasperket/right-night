@@ -10,6 +10,8 @@ describe("safeReturnPath", () => {
     ["another site", "https://evil.example/"],
     ["a protocol-relative URL", "//evil.example/"],
     ["a backslash trick", "/\\evil.example/"],
+    ["a tab that URL parsing strips", "/\t/evil.example/"],
+    ["a newline that URL parsing strips", "/\n/evil.example/"],
     ["a missing value", undefined],
   ])("falls back for %s", (_, next) => {
     expect(safeReturnPath(next)).toBe("/");
