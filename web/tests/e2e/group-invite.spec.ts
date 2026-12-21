@@ -19,6 +19,7 @@ test("organizer creates a Group and a friend joins through the invite link", asy
   await friend.getByRole("button", { name: "Email me a link to join" }).click();
   await expect(friend.getByRole("heading", { name: "Check your email" })).toBeVisible();
   await friend.goto(await magicLinkFor(email));
+  await friend.getByRole("button", { name: "Join Friday crew" }).click();
 
   await expect(friend.getByRole("heading", { name: "Friday crew" })).toBeVisible();
   const members = friend.getByRole("list", { name: "Members" });

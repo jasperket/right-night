@@ -19,7 +19,7 @@ How to get a handle on the running app. Evidence comes from the app's surfaces: 
 ## Flows worth driving
 
 - **Sign in** (every page past home needs it): `/sign-in` → name + email → open the newest email at http://localhost:8025 (or `GET /api/v1/search?query=to:"<email>"`, then `/api/v1/message/<ID>` → `Text`) and visit its `/api/auth/magic-link/verify` link in the same browser. Use a fresh address per run.
-- **Group and invite**: home → **Create a Group** → **Copy invite link** shows the link → open it in a second browser context (no session) → name + email → magic link from Mailpit → lands on the Group as a member. A signed-in non-member gets 404 on `/groups/<id>` and `/nights/<id>`.
+- **Group and invite**: home → **Create a Group** → **Copy invite link** shows the link → open it in a second browser context (no session) → name + email → magic link from Mailpit → back on the invite page → **Join <Group>** → lands on the Group as a member. A signed-in non-member gets 404 on `/groups/<id>` and `/nights/<id>`.
 
 - **Night round trip** (UI, real n8n): signed in, on your Group → **Plan a Night** → `/nights/<id>` shows `Status: collecting` → **Generate** → within a few seconds `Status: voting` with the Proposals the n8n workflow returned.
 - **n8n webhook**: `POST http://localhost:5678/webhook/night-generate` without signature headers → 401 `{"error":"bad signature"}`.

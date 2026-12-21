@@ -12,19 +12,20 @@ const joinForm = z.object({
   email: z.email().trim().toLowerCase(),
 });
 
-// Name + email → magic link; the link signs them in and lands on .../accept, which joins.
+// Name + email → magic link; the link signs them in and brings them back here to join.
 export async function requestJoin(token: string, formData: FormData) {
   const invitePath = `/invites/${encodeURIComponent(token)}`;
   const invite = await findInvite(getDb().db, token, new Date());
   if (invite.status !== "usable") redirect(invitePath);
   const form = joinForm.safeParse(Object.fromEntries(formData));
   if (!form.success) redirect(`${invitePath}?error=invalid`);
-  const sent = await sendMagicLink(form.data, `${invitePath}/accept`, `${invitePath}?error=link`);
+  const sent = await sendMagicLink(form.data, invitePath, `${invitePath}?error=link`);
   if (!sent.ok) redirect(`${invitePath}?error=${sent.error}`);
   redirect("/sign-in/check-email");
 }
 
-// Someone already signed in joins with one click.
+// Joining takes a click (a POST that Next checks for same-origin), so a link or image can't
+// make a signed-in person join a Group they never chose.
 export async function joinAsCurrentUser(token: string) {
   const invitePath = `/invites/${encodeURIComponent(token)}`;
   const user = await requireUser(invitePath);
