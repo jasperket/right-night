@@ -8,6 +8,7 @@ import {
   findInvite,
   getGroup,
   getInviteLink,
+  listGroups,
 } from "@/groups/service";
 import { createUser } from "./helpers/users";
 
@@ -40,6 +41,17 @@ describe("Groups", () => {
     const group = await createGroup(db, { name: "Friday crew", organizerId: ana.id });
 
     expect(await getGroup(db, group.id, stranger.id)).toBeNull();
+  });
+
+  it("lists only the Groups a person belongs to, with their role", async () => {
+    const ana = await createUser(db, "Ana");
+    const sam = await createUser(db, "Sam");
+    const crew = await createGroup(db, { name: "Friday crew", organizerId: ana.id });
+    await createGroup(db, { name: "Sam's book club", organizerId: sam.id });
+
+    expect(await listGroups(db, ana.id)).toEqual([
+      { id: crew.id, name: "Friday crew", role: "organizer" },
+    ]);
   });
 
   it("is not found for an id that is not a Group", async () => {

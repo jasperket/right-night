@@ -21,6 +21,16 @@ export async function createGroup(db: Db, input: { name: string; organizerId: st
   });
 }
 
+// The Groups a user belongs to, oldest membership first.
+export async function listGroups(db: Db, userId: string) {
+  return db
+    .select({ id: groups.id, name: groups.name, role: groupMembers.role })
+    .from(groupMembers)
+    .innerJoin(groups, eq(groups.id, groupMembers.groupId))
+    .where(eq(groupMembers.userId, userId))
+    .orderBy(asc(groupMembers.createdAt));
+}
+
 // The user's role in a Group, or null when they are not a member.
 export async function getMemberRole(
   db: Db,
