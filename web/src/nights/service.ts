@@ -4,23 +4,52 @@ import { z } from "zod";
 import type { NightContext } from "@/contracts/night-context";
 import type { ProposalSet } from "@/contracts/proposal-set";
 import type { Db } from "@/db/client";
-import { nights, proposals, workflowRuns } from "@/db/schema";
+import { groupMembers, nights, proposals, workflowRuns } from "@/db/schema";
+import { can } from "@/domain/group";
 import { transition, type NightEvent, type NightState } from "@/domain/night";
+import { getMemberRole } from "@/groups/service";
 
 // Night ids are uuids; anything else is an unknown Night, not a database error.
 const isNightId = (id: string) => z.uuid().safeParse(id).success;
 
-export async function createNight(db: Db) {
-  const [night] = await db.insert(nights).values({}).returning({ id: nights.id });
-  return night;
+export type PlanNightResult =
+  | { ok: true; id: string }
+  | { ok: false; error: "not_found" | "forbidden" };
+
+// Only the Group's organizer plans Nights; to anyone outside the Group it does not exist.
+export async function planNight(
+  db: Db,
+  groupId: string,
+  userId: string,
+): Promise<PlanNightResult> {
+  const role = await getMemberRole(db, groupId, userId);
+  if (!role) return { ok: false, error: "not_found" };
+  if (!can(role, "plan_night")) return { ok: false, error: "forbidden" };
+  const [night] = await db.insert(nights).values({ groupId }).returning({ id: nights.id });
+  return { ok: true, id: night.id };
 }
 
-export async function getNight(db: Db, id: string) {
+// The Night and the user's role in its Group, or null when the user is not a member.
+async function nightForMember(db: Db | Tx, id: string, userId: string) {
   if (!isNightId(id)) return null;
   const [night] = await db
-    .select({ id: nights.id, status: nights.status })
+    .select({
+      id: nights.id,
+      groupId: nights.groupId,
+      status: nights.status,
+      role: groupMembers.role,
+    })
     .from(nights)
+    .innerJoin(
+      groupMembers,
+      and(eq(groupMembers.groupId, nights.groupId), eq(groupMembers.userId, userId)),
+    )
     .where(eq(nights.id, id));
+  return night ?? null;
+}
+
+export async function getNight(db: Db, id: string, userId: string) {
+  const night = await nightForMember(db, id, userId);
   if (!night) return null;
   const rows = await db
     .select()
@@ -62,15 +91,18 @@ export type StartGenerationResult =
 
 // collecting → generating (or generation_failed → generating on retry), records a workflow
 // run, then calls n8n after commit (ADR 0002). If n8n can't be reached, the Night moves to
-// generation_failed so the organizer can retry.
+// generation_failed so the organizer can retry. Only the Group's organizer may start it.
 export async function startGeneration(
   db: Db,
   nightId: string,
+  userId: string,
   deps: { appBaseUrl: string; notifyN8n: (context: NightContext) => Promise<void> },
 ): Promise<StartGenerationResult> {
-  if (!isNightId(nightId)) return { ok: false, error: "Night not found" };
   const idempotencyKey = randomUUID();
-  const moved = await db.transaction(async (tx) => {
+  const moved = await db.transaction(async (tx): Promise<StartGenerationResult> => {
+    const night = await nightForMember(tx, nightId, userId);
+    if (!night) return { ok: false, error: "not_found" };
+    if (!can(night.role, "generate_proposals")) return { ok: false, error: "forbidden" };
     const result = await moveNight(tx, nightId, (status) =>
       status === "generation_failed" ? "retry_generation" : "start_generation",
     );
