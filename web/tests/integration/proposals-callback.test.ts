@@ -5,8 +5,10 @@ import type { NightContext } from "@/contracts/night-context";
 import type { ProposalSet } from "@/contracts/proposal-set";
 import { getDb } from "@/db";
 import { signRequest } from "@/lib/signing";
-import { createNight, getNight, startGeneration } from "@/nights/service";
+import { createGroup } from "@/groups/service";
+import { getNight as getNightFor, planNight, startGeneration } from "@/nights/service";
 import { testSigningSecret } from "./helpers/env";
+import { createUser } from "./helpers/users";
 
 const { db, close } = getDb();
 
@@ -22,10 +24,18 @@ const proposal = (title: string): ProposalSet["proposals"][number] => ({
   source: "ai",
 });
 
+let organizerId: string;
+const getNight = (db: Parameters<typeof getNightFor>[0], id: string) =>
+  getNightFor(db, id, organizerId);
+
 async function generatingNight() {
-  const night = await createNight(db);
+  const organizer = await createUser(db, "Ana");
+  organizerId = organizer.id;
+  const group = await createGroup(db, { name: "Friday crew", organizerId });
+  const night = await planNight(db, group.id, organizerId);
+  if (!night.ok) throw new Error("expected a Night");
   let context: NightContext | undefined;
-  await startGeneration(db, night.id, {
+  await startGeneration(db, night.id, organizerId, {
     appBaseUrl: "http://localhost:3000",
     notifyN8n: async (ctx) => {
       context = ctx;
@@ -56,7 +66,7 @@ function callback(
 }
 
 beforeEach(async () => {
-  await db.execute(sql`truncate nights cascade`);
+  await db.execute(sql`truncate groups, users cascade`);
 });
 
 afterAll(async () => {

@@ -83,6 +83,12 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      # Catches magic-link emails; the tests read them from its API on :8025.
+      mailpit:
+        image: axllent/mailpit:latest
+        ports:
+          - 1025:1025
+          - 8025:8025
     # Playwright's global setup creates and migrates rightnight_e2e.
     env:
       E2E_DATABASE_URL: postgres://rightnight:rightnight-dev@localhost:5433/rightnight_e2e

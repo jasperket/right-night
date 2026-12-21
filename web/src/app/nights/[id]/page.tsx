@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { requireUser } from "@/auth/session";
 import { getDb } from "@/db";
+import { can } from "@/domain/group";
 import { getNight } from "@/nights/service";
 import { generateProposals } from "../actions";
 import { LocalTimeRange } from "./local-time-range";
@@ -10,14 +12,16 @@ const money = new Intl.NumberFormat("en", { maximumFractionDigits: 0 });
 
 async function NightView({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const night = await getNight(getDb().db, id);
+  const user = await requireUser(`/nights/${id}`);
+  const night = await getNight(getDb().db, id, user.id);
   if (!night) notFound();
+  const canGenerate = can(night.role, "generate_proposals");
 
   return (
     <>
       <p className="text-sm text-zinc-600 dark:text-zinc-400">Status: {night.status}</p>
 
-      {night.status === "collecting" && (
+      {night.status === "collecting" && canGenerate && (
         <form action={generateProposals.bind(null, night.id)}>
           <button
             type="submit"
@@ -31,6 +35,7 @@ async function NightView({ params }: { params: Promise<{ id: string }> }) {
       {night.status === "generation_failed" && (
         <>
           <p>We couldn&apos;t generate plans for this Night.</p>
+          {canGenerate && (
           <form action={generateProposals.bind(null, night.id)}>
             <button
               type="submit"
@@ -39,6 +44,7 @@ async function NightView({ params }: { params: Promise<{ id: string }> }) {
               Try again
             </button>
           </form>
+          )}
         </>
       )}
 

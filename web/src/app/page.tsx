@@ -1,4 +1,39 @@
-import { planNight } from "./nights/actions";
+import Link from "next/link";
+import { Suspense } from "react";
+import { getCurrentUser } from "@/auth/session";
+import { getDb } from "@/db";
+import { listGroups } from "@/groups/service";
+import { buttonClass, linkClass } from "./ui";
+
+async function YourGroups() {
+  const user = await getCurrentUser();
+  if (!user) {
+    return (
+      <Link href="/sign-in" className={buttonClass}>
+        Sign in to start
+      </Link>
+    );
+  }
+  const groups = await listGroups(getDb().db, user.id);
+  return (
+    <section className="flex w-full max-w-md flex-col items-center gap-4">
+      {groups.length > 0 && (
+        <ul aria-label="Your Groups" className="flex flex-col gap-1">
+          {groups.map((group) => (
+            <li key={group.id}>
+              <Link href={`/groups/${group.id}`} className={linkClass}>
+                {group.name}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Link href="/groups/new" className={buttonClass}>
+        Create a Group
+      </Link>
+    </section>
+  );
+}
 
 export default function Home() {
   return (
@@ -12,14 +47,9 @@ export default function Home() {
       <p className="max-w-md text-sm text-zinc-500">
         Date night or squad night, decided.
       </p>
-      <form action={planNight}>
-        <button
-          type="submit"
-          className="rounded-full bg-zinc-900 px-5 py-2 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
-        >
-          Plan a Night
-        </button>
-      </form>
+      <Suspense fallback={null}>
+        <YourGroups />
+      </Suspense>
     </main>
   );
 }

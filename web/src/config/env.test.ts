@@ -6,11 +6,33 @@ const valid = {
   N8N_SIGNING_SECRET: "a-shared-secret-of-at-least-32-chars",
   N8N_WEBHOOK_BASE_URL: "http://localhost:5678/webhook",
   APP_BASE_URL: "http://localhost:3000",
+  BETTER_AUTH_SECRET: "an-auth-secret-of-at-least-32-chars!",
+  BETTER_AUTH_URL: "http://localhost:3000",
+  SMTP_HOST: "localhost",
+  SMTP_PORT: "1025",
+  EMAIL_FROM: "Right Night <hello@rightnight.test>",
 };
 
 describe("parseEnv", () => {
   it("accepts a complete environment", () => {
-    expect(parseEnv(valid)).toEqual(valid);
+    expect(parseEnv(valid)).toEqual({ ...valid, SMTP_PORT: 1025 });
+  });
+
+  it("accepts SMTP credentials when the server needs them", () => {
+    expect(parseEnv({ ...valid, SMTP_USER: "user", SMTP_PASS: "pass" })).toMatchObject({
+      SMTP_USER: "user",
+      SMTP_PASS: "pass",
+    });
+  });
+
+  it("rejects an auth secret shorter than 32 characters", () => {
+    expect(() => parseEnv({ ...valid, BETTER_AUTH_SECRET: "short" })).toThrow(
+      /BETTER_AUTH_SECRET/,
+    );
+  });
+
+  it.each(["SMTP_HOST", "SMTP_PORT", "EMAIL_FROM"])("rejects a missing %s", (name) => {
+    expect(() => parseEnv({ ...valid, [name]: undefined })).toThrow(new RegExp(name));
   });
 
   it("rejects a missing DATABASE_URL with a message naming it", () => {
@@ -31,7 +53,7 @@ describe("parseEnv", () => {
     );
   });
 
-  it.each(["N8N_WEBHOOK_BASE_URL", "APP_BASE_URL"])(
+  it.each(["N8N_WEBHOOK_BASE_URL", "APP_BASE_URL", "BETTER_AUTH_URL"])(
     "rejects a %s that is not a URL",
     (name) => {
       expect(() => parseEnv({ ...valid, [name]: "not a url" })).toThrow(
