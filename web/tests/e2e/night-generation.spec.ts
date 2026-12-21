@@ -1,8 +1,14 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import { createGroup, signIn } from "./sign-in";
+
+async function planNight(page: Page) {
+  await signIn(page, "Ana");
+  await createGroup(page, "Friday crew");
+  await page.getByRole("button", { name: "Plan a Night" }).click();
+}
 
 test("organizer creates a Night, generates and sees 2 Proposals", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Plan a Night" }).click();
+  await planNight(page);
 
   await expect(page.getByText("Status: collecting")).toBeVisible();
   await page.getByRole("button", { name: "Generate" }).click();
@@ -17,8 +23,7 @@ test("organizer creates a Night, generates and sees 2 Proposals", async ({ page 
 });
 
 test("organizer retries after n8n could not be reached", async ({ page, request }) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Plan a Night" }).click();
+  await planNight(page);
   await expect(page.getByText("Status: collecting")).toBeVisible();
   const nightId = page.url().split("/nights/")[1];
   await request.post(`http://localhost:3199/control/fail/${nightId}`);
