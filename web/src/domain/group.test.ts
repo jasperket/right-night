@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inviteExpiresAt, isInviteUsable } from "./group";
+import { can, inviteExpiresAt, isInviteUsable } from "./group";
 
 describe("Invite expiry", () => {
   const created = new Date("2026-12-01T10:00:00Z");
@@ -18,4 +18,20 @@ describe("Invite expiry", () => {
     expect(isInviteUsable(invite, new Date("2026-12-08T10:00:00Z"))).toBe(false);
     expect(isInviteUsable(invite, new Date("2026-12-09T00:00:00Z"))).toBe(false);
   });
+});
+
+describe("Member roles", () => {
+  it.each(["plan_night", "generate_proposals", "invite_members"] as const)(
+    "lets the organizer %s",
+    (action) => {
+      expect(can("organizer", action)).toBe(true);
+    },
+  );
+
+  it.each(["plan_night", "generate_proposals", "invite_members"] as const)(
+    "does not let a member %s",
+    (action) => {
+      expect(can("member", action)).toBe(false);
+    },
+  );
 });
