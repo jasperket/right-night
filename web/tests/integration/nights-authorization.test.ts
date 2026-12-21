@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { getDb } from "@/db";
 import { groupMembers } from "@/db/schema";
 import { createGroup } from "@/groups/service";
-import { getNight, planNight, startGeneration } from "@/nights/service";
+import { getNight, listNights, planNight, startGeneration } from "@/nights/service";
 import { createUser } from "./helpers/users";
 
 const { db, close } = getDb();
@@ -39,6 +39,17 @@ describe("Night authorization", () => {
       groupId: group.id,
       status: "collecting",
     });
+  });
+
+  it("lists a Group's Nights for its members only", async () => {
+    const { group, organizer, member, stranger } = await groupWithMember();
+    const planned = await planNight(db, group.id, organizer.id);
+    if (!planned.ok) throw new Error("expected a Night");
+
+    expect(await listNights(db, group.id, member.id)).toMatchObject([
+      { id: planned.id, status: "collecting" },
+    ]);
+    expect(await listNights(db, group.id, stranger.id)).toBeNull();
   });
 
   it("does not let a member plan a Night", async () => {

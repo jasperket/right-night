@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { NightContext } from "@/contracts/night-context";
 import type { ProposalSet } from "@/contracts/proposal-set";
@@ -27,6 +27,16 @@ export async function planNight(
   if (!can(role, "plan_night")) return { ok: false, error: "forbidden" };
   const [night] = await db.insert(nights).values({ groupId }).returning({ id: nights.id });
   return { ok: true, id: night.id };
+}
+
+// A Group's Nights, newest first; null when the user is not a member of the Group.
+export async function listNights(db: Db, groupId: string, userId: string) {
+  if (!(await getMemberRole(db, groupId, userId))) return null;
+  return db
+    .select({ id: nights.id, status: nights.status, createdAt: nights.createdAt })
+    .from(nights)
+    .where(eq(nights.groupId, groupId))
+    .orderBy(desc(nights.createdAt));
 }
 
 // The Night and the user's role in its Group, or null when the user is not a member.
